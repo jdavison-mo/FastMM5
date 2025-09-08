@@ -146,30 +146,10 @@ unit FastMM5;
 
 interface
 
+{$if defined(MSWINDOWS)}
 uses
-{$IFDEF MSWINDOWS}
   Winapi.Windows;
-{$ELSE} {$IFDEF POSIX}
-  System.SysUtils,
-  System.Math,
-  Posix.Base,
-  Posix.Stdlib,
-  Posix.Unistd,
-  Posix.SysMman,
-  Posix.Fcntl,
-  Posix.SysStat,
-  Posix.SysTime,
-  Posix.Time,
-  Posix.Errno,
-  Posix.PThread,
-  Posix.Dlfcn,
-  Posix.Sched,
-  Posix.Signal,
-  Posix.Stdio;
-{$DEFINE PurePascal}
-{$ENDIF}  {$ELSE}
-  PLATFORM NOT SUPPORTED!!!!
-{$ENDIF}
+{$endif}
 
 
 {$RangeChecks Off}
@@ -317,87 +297,10 @@ const
   {The default name of debug support library.}
   CFastMM_DefaultDebugSupportLibraryName = {$ifndef 64Bit}'FastMM_FullDebugMode.dll'{$else}'FastMM_FullDebugMode64.dll'{$endif};
 
-{$IFDEF POSIX}
-  {POSIX constants for memory management}
-  PROT_NONE = 0;
-  PROT_READ = 1;
-  PROT_WRITE = 2;
-  PROT_EXEC = 4;
-  
-  MAP_PRIVATE = 2;
-  MAP_ANONYMOUS = $20;
-  MAP_FAILED = Pointer(-1);
-  
-  {File access constants}
-  O_RDONLY = 0;
-  O_WRONLY = 1;
-  O_RDWR = 2;
-  O_CREAT = $40;
-  O_APPEND = $400;
-  
-  {File permission constants}
-  S_IRUSR = $100;
-  S_IWUSR = $80;
-  S_IRGRP = $20;
-  S_IWGRP = $10;
-  S_IROTH = $4;
-  S_IWOTH = $2;
-
-
-
-  {POSIX constants for memory states}
-  MEM_FREE = 0;
-  MEM_COMMIT = 1;
-  MEM_RESERVE = 2;
-
-  {POSIX constants for memory protection}
-  PAGE_NOACCESS = 0;
-  PAGE_READWRITE = 1;
-  PAGE_READONLY = 2;
-  PAGE_EXECUTE = 4;
-  PAGE_EXECUTE_READ = 6;
-  PAGE_EXECUTE_READWRITE = 7;
-  PAGE_EXECUTE_WRITECOPY = 8;
-  PAGE_GUARD = $100;
-
-  {POSIX constants for memory allocation flags}
-  MEM_TOP_DOWN = $100000;
-
-  {POSIX constants for file operations}
-  INVALID_HANDLE_VALUE = -1;
-  FILE_SHARE_READ = 1;
-  OPEN_ALWAYS = 4;
-  FILE_ATTRIBUTE_NORMAL = $80;
-  FILE_END = 2;
-  GENERIC_READ = $80000000;
-  GENERIC_WRITE = $40000000;
-  
-  {POSIX constants for standard file descriptors}
-  STDERR_FILENO = 2;
-
-  {POSIX constants for message box}
-  MB_OK = 0;
-  MB_ICONERROR = $10;
-  MB_TASKMODAL = $2000;
-  MB_DEFAULT_DESKTOP_ONLY = $20000;
-  
-  {POSIX constants for signals}
-  SIGTRAP = 5;
-  
-  {POSIX function declarations}
-  function GetCurrentProcessId: Cardinal;
-{$ENDIF}
 
 type
 
 {$IFDEF POSIX}
-  {POSIX types for memory management}
-  size_t = NativeUInt;
-  ssize_t = NativeInt;
-  off_t = Int64;
-  mode_t = Cardinal;
-  pid_t = Integer;
-
   {POSIX memory information structure}
   TMemoryBasicInformation = record
     BaseAddress: Pointer;
@@ -408,30 +311,6 @@ type
     Protect: Cardinal;
     Type_: Cardinal;
   end;
-
-  {POSIX system time structure}
-  TSystemTime = record
-    wYear: Word;
-    wMonth: Word;
-    wDayOfWeek: Word;
-    wDay: Word;
-    wHour: Word;
-    wMinute: Word;
-    wSecond: Word;
-    wMilliseconds: Word;
-  end;
-
-  {POSIX file time structure}
-  TFileTime = record
-    dwLowDateTime: Cardinal;
-    dwHighDateTime: Cardinal;
-  end;
-
-
-
-  {POSIX handle types}
-  THandle = Integer;
-  HMODULE = Pointer;
 {$ENDIF}
 
   {The optimization strategy for the memory manager.}
@@ -1099,28 +978,30 @@ function DebugLibrary_LogStackTrace_Legacy(APReturnAddresses: PNativeUInt; AMaxD
 
 implementation
 
-{$IFDEF POSIX}
-{External POSIX function declarations}
-function __write(fd: Integer; const buf; count: Integer): Integer; cdecl; external 'libc.so.6' name 'write';
-function __close(fd: Integer): Integer; cdecl; external 'libc.so.6' name 'close';
-function mmap(addr: Pointer; len: NativeInt; prot: Integer; flags: Integer; fd: Integer; offset: Integer): Pointer; cdecl; external 'libc.so.6' name 'mmap';
-function munmap(addr: Pointer; len: NativeInt): Integer; cdecl; external 'libc.so.6' name 'munmap';
-function sched_yield: Integer; cdecl; external 'libc.so.6' name 'sched_yield';
-function pthread_self: NativeUInt; cdecl; external 'libpthread.so.0' name 'pthread_self';
-function gettimeofday(tv: Pointer; tz: Pointer): Integer; cdecl; external 'libc.so.6' name 'gettimeofday';
-function localtime(timer: Pointer): Pointer; cdecl; external 'libc.so.6' name 'localtime';
-function dlerror: PAnsiChar; cdecl; external 'libc.so.6' name 'dlerror';
-function stat(path: PAnsiChar; buf: Pointer): Integer; cdecl; external 'libc.so.6' name 'stat';
-function unlink(path: PAnsiChar): Integer; cdecl; external 'libc.so.6' name 'unlink';
-function open(path: PAnsiChar; flags: Integer; mode: Integer): Integer; cdecl; external 'libc.so.6' name 'open';
-function raise_(sig: Integer): Integer; cdecl; external 'libc.so.6' name 'raise';
-function getpid: Integer; cdecl; external 'libc.so.6' name 'getpid';
+{$if defined(POSIX)}
+uses
+  Posix.Stdlib,
+  Posix.String_,
+  Posix.SysTypes,
+  Posix.Unistd,
+  Posix.SysMman,
+  Posix.Fcntl,
+  Posix.SysStat,
+  Posix.SysTime,
+  Posix.Time,
+  Posix.Errno,
+  Posix.PThread,
+  Posix.Dlfcn,
+  Posix.Sched,
+  Posix.Signal,
+  Posix.Stdio;
+{$define PurePascal}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 
-{Inline function implementations for POSIX}
-function GetCurrentProcessId: Cardinal;
-begin
-  Result := getpid;
-end;
+{$IFDEF POSIX}
+  const INVALID_HANDLE_VALUE = THandle(-1);
 {$ENDIF}
 
 {All blocks are preceded by a block header.  The block header varies in size according to the block type.  The block
@@ -1940,7 +1821,7 @@ var
   ExpectedMemoryLeaks: PExpectedMemoryLeaks;
   ExpectedMemoryLeaksListLocked: Integer; //1 = Locked
 
-{$ifdef MSWindows}
+{$if defiend(MSWINDOWS)}
   {A string uniquely identifying the current process (for sharing the memory manager between DLLs and the main
   application).}
   SharingFileMappingObjectName: array[0..25] of AnsiChar = ('L', 'o', 'c', 'a', 'l', '\', 'F', 'a', 's', 't', 'M', 'M',
@@ -2600,7 +2481,7 @@ function CharCount(APFirstFreeChar, APBufferStart: PWideChar): Integer; forward;
 {Releases a block of memory back to the operating system.  Returns 0 on success, -1 on failure.}
 function OS_FreeVirtualMemory(APointer: Pointer; ABlockSize: NativeInt): Integer;
 begin
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
   if Winapi.Windows.VirtualFree(APointer, 0, MEM_RELEASE) then
   begin
     AtomicDecrement(MemoryUsageCurrent, NativeUInt(ABlockSize));
@@ -2608,7 +2489,7 @@ begin
   end
   else
     Result := -1;
-{$ELSE}
+{$elseif defined(POSIX)}
   if munmap(APointer, ABlockSize) = 0 then
   begin
     AtomicDecrement(MemoryUsageCurrent, NativeUInt(ABlockSize));
@@ -2616,17 +2497,19 @@ begin
   end
   else
     Result := -1;
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 {Allocates a block of memory from the operating system.  The block will be aligned to at least a 64 byte boundary, and
 will be zero initialized.  Returns nil on error.}
 function OS_AllocateVirtualMemory(ABlockSize: NativeInt; AReserveOnlyNoReadWriteAccess: Boolean): Pointer;
+{$if defined(MSWINDOWS)}
 var
   LAllocationFlags: Cardinal;
   LProtection: Integer;
 begin
-{$IFDEF MSWINDOWS}
   if AReserveOnlyNoReadWriteAccess then
   begin
     Result := Winapi.Windows.VirtualAlloc(nil, NativeUInt(ABlockSize), MEM_RESERVE, PAGE_NOACCESS);
@@ -2644,7 +2527,10 @@ begin
     if Result = nil then
       ReleaseEmergencyReserveAddressSpace;
   end;
-{$ELSE}
+{$elseif defined(POSIX)}
+var
+  LProtection: Integer;
+begin
   if AReserveOnlyNoReadWriteAccess then
   begin
     LProtection := PROT_NONE;
@@ -2663,7 +2549,9 @@ begin
     handling, etc. in response to the EOutOfMemory exception.  This only applies to 32-bit applications.}
     ReleaseEmergencyReserveAddressSpace;
   end;
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 
   if Result <> nil then
   begin
@@ -2687,7 +2575,7 @@ function OS_AllocateVirtualMemoryAtAddress(APAddress: Pointer; ABlockSize: Nativ
 var
   LProtection: Integer;
 begin
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
   if AReserveOnlyNoReadWriteAccess then
   begin
     Result := Winapi.Windows.VirtualAlloc(APAddress, NativeUInt(ABlockSize), MEM_RESERVE, PAGE_NOACCESS) <> nil;
@@ -2697,7 +2585,7 @@ begin
     Result := (Winapi.Windows.VirtualAlloc(APAddress, NativeUInt(ABlockSize), MEM_RESERVE, PAGE_READWRITE) <> nil)
       and (Winapi.Windows.VirtualAlloc(APAddress, NativeUInt(ABlockSize), MEM_COMMIT, PAGE_READWRITE) <> nil);
   end;
-{$ELSE}
+{$elseif defined(POSIX)}
   if AReserveOnlyNoReadWriteAccess then
   begin
     LProtection := PROT_NONE;
@@ -2708,7 +2596,9 @@ begin
   end;
   
   Result := mmap(APAddress, ABlockSize, LProtection, MAP_PRIVATE or MAP_ANONYMOUS, -1, 0) <> MAP_FAILED;
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 
   if Result then
   begin
@@ -2728,10 +2618,10 @@ end;
 
 {Determines the size and state of the virtual memory region starting at APRegionStart.}
 procedure OS_GetVirtualMemoryRegionInfo(APRegionStart: Pointer; var AMemoryRegionInfo: TMemoryRegionInfo);
+{$if defined(MSWINDOWS)}
 var
   LMemInfo: TMemoryBasicInformation;
 begin
-{$IFDEF MSWINDOWS}
   if Winapi.Windows.VirtualQuery(APRegionStart, LMemInfo, SizeOf(LMemInfo)) > 0 then
   begin
     AMemoryRegionInfo.RegionStartAddress := LMemInfo.BaseAddress;
@@ -2762,45 +2652,49 @@ begin
     determined as addresses >= $ffff0000 under 32-bit, and addresses >= $7fffffff0000 under 64-bit.)}
     AMemoryRegionInfo := Default(TMemoryRegionInfo);
   end;
-{$ELSE}
+{$elseif defined(POSIX)}
+begin
   {POSIX doesn't have a direct equivalent to VirtualQuery. For now, we'll assume the memory is allocated.}
   AMemoryRegionInfo.RegionStartAddress := APRegionStart;
   AMemoryRegionInfo.RegionSize := 0; {Unknown size}
   AMemoryRegionInfo.RegionState := mrsAllocated;
   AMemoryRegionInfo.AccessRights := [marRead, marWrite];
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 {If another thread is ready to run on the current CPU, give it a chance to execute.  This is typically called if the
 current thread is unable to make any progress, because it is waiting for locked resources.}
 procedure OS_AllowOtherThreadToRun; inline;
 begin
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
   Winapi.Windows.SwitchToThread;
-{$ELSE}
+{$elseif defined(POSIX)}
   sched_yield;
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 {Returns the thread ID for the calling thread.}
 function OS_GetCurrentThreadID: Cardinal; inline;
 begin
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
   Result := Winapi.Windows.GetCurrentThreadID;
-{$ELSE}
+{$elseif defined(POSIX)}
   Result := Cardinal(pthread_self);
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 {Returns the current system date and time.  The time is in 24 hour format.}
 procedure OS_GetCurrentDateTime(var AYear, AMonth, ADay, AHour, AMinute, ASecond, AMilliseconds: Word);
+{$if defined(MSWINDOWS)}
 var
   LSystemTime: TSystemTime;
-  LTimeVal: timeval;
-  LTime: time_t;
-  LLocalTime: tm;
 begin
-{$IFDEF MSWINDOWS}
   Winapi.Windows.GetLocalTime(LSystemTime);
   AYear := LSystemTime.wYear;
   AMonth := LSystemTime.wMonth;
@@ -2809,10 +2703,15 @@ begin
   AMinute := LSystemTime.wMinute;
   ASecond := LSystemTime.wSecond;
   AMilliseconds := LSystemTime.wMilliseconds;
-{$ELSE}
-      gettimeofday(@LTimeVal, nil);
+{$elseif defined(POSIX)}
+var
+  LTimeVal: timeval;
+  LTime: time_t;
+  LLocalTime: tm;
+begin
+      gettimeofday(LTimeVal, nil);
     LTime := LTimeVal.tv_sec;
-    LLocalTime := Ptm(localtime(@LTime))^;
+    LLocalTime := Ptm(localtime(LTime))^;
   
   AYear := LLocalTime.tm_year + 1900;
   AMonth := LLocalTime.tm_mon + 1;
@@ -2821,7 +2720,9 @@ begin
   AMinute := LLocalTime.tm_min;
   ASecond := LLocalTime.tm_sec;
   AMilliseconds := LTimeVal.tv_usec div 1000;
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 {Returns the number of milliseconds that have elapsed since the system was started.  Note that this wraps back to 0
@@ -2830,25 +2731,22 @@ function OS_GetMillisecondsSinceStartup: Cardinal;
 var
   LTimeVal: timeval;
 begin
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
   Result := Winapi.Windows.GetTickCount;
-{$ELSE}
-  gettimeofday(@LTimeVal, nil);
+{$elseif defined(POSIX)}
+  gettimeofday(LTimeVal, nil);
   Result := Cardinal(LTimeVal.tv_sec * 1000 + LTimeVal.tv_usec div 1000);
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 procedure OS_MillisecondsSinceStartupToDateTime(AMillisecondsSinceStartup: Cardinal;
   var AYear, AMonth, ADay, AHour, AMinute, ASecond, AMilliseconds: Word);
+{$if defined(MSWINDOWS)}
 var
   LSystemTime: TSystemTime;
-  LFileTime: TFileTime;
-  LTimeDelta: Cardinal;
-  LTimeVal: timeval;
-  LTime: time_t;
-  LLocalTime: tm;
 begin
-{$IFDEF MSWINDOWS}
   {Get the current time, as well as the delta between the current time and the required timestamp.}
   Winapi.Windows.GetLocalTime(LSystemTime);
   LTimeDelta := OS_GetMillisecondsSinceStartup - AMillisecondsSinceStartup;
@@ -2866,13 +2764,19 @@ begin
   AMinute := LSystemTime.wMinute;
   ASecond := LSystemTime.wSecond;
   AMilliseconds := LSystemTime.wMilliseconds;
-{$ELSE}
+{$elseif defined(POSIX)}
+var
+  LTimeDelta: Cardinal;
+  LTimeVal: timeval;
+  LTime: time_t;
+  LLocalTime: tm;
+begin
   {Get the current time, as well as the delta between the current time and the required timestamp.}
   LTimeDelta := OS_GetMillisecondsSinceStartup - AMillisecondsSinceStartup;
   
-  gettimeofday(@LTimeVal, nil);
+  gettimeofday(LTimeVal, nil);
   LTime := LTimeVal.tv_sec - (LTimeDelta div 1000);
-  LLocalTime := Ptm(localtime(@LTime))^;
+  LLocalTime := Ptm(localtime(LTime))^;
   
   AYear := LLocalTime.tm_year + 1900;
   AMonth := LLocalTime.tm_mon + 1;
@@ -2881,67 +2785,101 @@ begin
   AMinute := LLocalTime.tm_min;
   ASecond := LLocalTime.tm_sec;
   AMilliseconds := LTimeVal.tv_usec div 1000 - (LTimeDelta mod 1000);
-  if AMilliseconds < 0 then
+  if AMilliseconds < 0 then     //TODO: [DCC Warning] FastMM5.pas: W1021 Comparison always evaluates to False
   begin
     Inc(AMilliseconds, 1000);
     Dec(ASecond);
   end;
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 {Fills a buffer with the full path and filename of the application.  If AReturnLibraryFilename = True and this is a
 library then the full path and filename of the library is returned instead.}
 function OS_GetApplicationFilename(APFilenameBuffer, APBufferEnd: PWideChar; AReturnLibraryFilename: Boolean): PWideChar;
+{$if defined(MSWINDOWS)}
 var
   LModuleHandle: HMODULE;
   LNumChars: Cardinal;
-  LPath: string;
 begin
   Result := APFilenameBuffer;
 
-{$IFDEF MSWINDOWS}
   LModuleHandle := 0;
   if AReturnLibraryFilename and IsLibrary then
     LModuleHandle := HInstance;
 
   LNumChars := Winapi.Windows.GetModuleFileNameW(LModuleHandle, Result, Cardinal(CharCount(APBufferEnd, APFilenameBuffer)));
   Inc(Result, LNumChars);
-{$ELSE}
+{$elseif defined(POSIX)}
+var
+  LNumChars: Cardinal;
+  LPath: string; // TODO: avoid using string datatype - uses Memory Manager.
+  FilenameLen: Integer;
+begin
+  Result := APFilenameBuffer;
   if AReturnLibraryFilename and IsLibrary then
     LPath := string(dlerror) {This is a workaround - dlerror returns the library path on some systems}
   else
     LPath := ParamStr(0);
-  
-  LNumChars := Min(Length(LPath), Cardinal(CharCount(APBufferEnd, APFilenameBuffer)));
+
+  FilenameLen := CharCount(APBufferEnd, APFilenameBuffer);
+  if Length(LPath) < FilenameLen then
+    LNumChars := Length(LPath)
+  else
+    LNumChars := Cardinal(FilenameLen);
+
   Move(PChar(LPath)^, Result^, LNumChars * SizeOf(WideChar));
   Inc(Result, LNumChars);
-{$ENDIF}
+{$else}
+begin
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 function OS_GetEnvironmentVariableValue(APEnvironmentVariableName, APValueBuffer, APBufferEnd: PWideChar): PWideChar;
+{$if defined(POSIX)}
+  function GetEnvironmentVariableW(lpName: PWideChar; lpBuffer: PWideChar; nSize: Cardinal): Cardinal;
+  var
+    envVar: array[0..256] of AnsiChar;
+    value: PAnsiChar;
+    valueLen: Integer;
+  begin
+    FillChar(envVar, Length(envVar), #0);
+    LocaleCharsFromUnicode(CP_UTF8, 0, lpName, Length(lpName), @envVar[0], Length(envVar), nil, nil);
+    value := getenv(@envVar[0]);
+    if assigned(value) then
+    begin
+      valueLen := strnlen(@value[0], Length(envVar));
+      Result := UnicodeFromLocaleChars(CP_UTF8, 0, value, valueLen, lpBuffer, Integer(nSize));
+    end
+    else
+      Result := 0;
+  end;
+
+{$endif}
+{$if defined(MSWINDOWS) or defined(POSIX)}
 var
   LNumChars, LBufferSize: Cardinal;
-  LEnvValue: string;
 begin
   Result := APValueBuffer;
 
   if Result >= APBufferEnd then
     Exit;
 
-{$IFDEF MSWINDOWS}
   LBufferSize := Cardinal((NativeUInt(APBufferEnd) - NativeUInt(Result)) div SizeOf(WideChar));
+  {$if defined(MSIWNDOWS)}
   LNumChars := Winapi.Windows.GetEnvironmentVariableW(APEnvironmentVariableName, Result, LBufferSize);
+  {$elseif defined(POSIX)}
+  LNumChars := GetEnvironmentVariableW(APEnvironmentVariableName, Result, LBufferSize);
+  {$endif}
   if LNumChars < LBufferSize then
     Inc(Result, LNumChars);
-{$ELSE}
-  LEnvValue := GetEnvironmentVariable(string(APEnvironmentVariableName));
-  LNumChars := Min(Length(LEnvValue), Cardinal((NativeUInt(APBufferEnd) - NativeUInt(Result)) div SizeOf(WideChar)));
-  if LNumChars > 0 then
-  begin
-    Move(PChar(LEnvValue)^, Result^, LNumChars * SizeOf(WideChar));
-    Inc(Result, LNumChars);
-  end;
-{$ENDIF}
+{$else}
+begin
+  Result := nil;
+  {$message warn 'OS_GetEnvironmentVariableValue is not implemented'}
+{$endif}
 end;
 
 {Returns True if the given file exists.  APFileName must be a #0 terminated string.}
@@ -2951,32 +2889,36 @@ var
   LStatBuf: Posix.SysStat._stat;
 {$ENDIF}
 begin
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
   {This will return True for folders and False for files that are locked by another process, but is "good enough" for
   the purpose for which it will be used.}
   Result := Winapi.Windows.GetFileAttributesW(APFileName) <> INVALID_FILE_ATTRIBUTES;
-{$ELSE}
+{$elseif defined(POSIX)}
   {This will return True for folders and False for files that are locked by another process, but is "good enough" for
   the purpose for which it will be used.}
-  Result := stat(PAnsiChar(UTF8String(APFileName)), @LStatBuf) = 0;
-{$ENDIF}
+  Result := stat(PAnsiChar(UTF8String(APFileName)), LStatBuf) = 0;
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 {Attempts to delete the file.  Returns True if it was successfully deleted.}
 function OS_DeleteFile(APFileName: PWideChar): Boolean;
 begin
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
   Result := Winapi.Windows.DeleteFileW(APFileName);
-{$ELSE}
+{$elseif defined(POSIX)}
   Result := unlink(PAnsiChar(UTF8String(APFileName))) = 0;
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 {Opens the given file for writing, returning the file handle.  If the file does not exist it will be created.  The file
 pointer will be set to the current end of the file.}
 function OS_OpenOrCreateFile(APFileName: PWideChar; var AFileHandle: THandle): Boolean;
 begin
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
   {Try to open/create the file in read/write mode.}
   AFileHandle := Winapi.Windows.CreateFileW(APFileName, GENERIC_READ or GENERIC_WRITE, FILE_SHARE_READ, nil, OPEN_ALWAYS,
     FILE_ATTRIBUTE_NORMAL, 0);
@@ -2987,76 +2929,100 @@ begin
   SetFilePointer(AFileHandle, 0, nil, FILE_END);
 
   Result := True;
-{$ELSE}
+{$elseif defined(POSIX)}
   {Try to open/create the file in read/write mode.}
   AFileHandle := open(PAnsiChar(UTF8String(APFileName)), O_RDWR or O_CREAT or O_APPEND, S_IRUSR or S_IWUSR);
   if AFileHandle = -1 then
     Exit(False);
 
   Result := True;
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 {Writes data to the given file handle, returning True on success}
 function OS_WriteFile(AFileHandle: THandle; APData: Pointer; ADataSizeInBytes: Integer): Boolean;
+{$if defined(MSWINDOWS)}
 var
   LBytesWritten: Cardinal;
-  LBytesWrittenPosix: ssize_t;
-begin
-{$IFDEF MSWINDOWS}
   Winapi.Windows.WriteFile(AFileHandle, APData^, Cardinal(ADataSizeInBytes), LBytesWritten, nil);
   Result := LBytesWritten = Cardinal(ADataSizeInBytes);
-{$ELSE}
-  LBytesWrittenPosix := __write(AFileHandle, APData^, ADataSizeInBytes);
+{$elseif defined(POSIX)}
+var
+  LBytesWrittenPosix: ssize_t;
+begin
+  LBytesWrittenPosix := __write(AFileHandle, APData, ADataSizeInBytes);
   Result := LBytesWrittenPosix = ADataSizeInBytes;
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 {Closes the given file handle}
 procedure OS_CloseFile(AFileHandle: THandle);
 begin
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
   CloseHandle(AFileHandle);
-{$ELSE}
+{$elseif defined(POSIX)}
   __close(AFileHandle);
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 procedure OS_OutputDebugString(APDebugMessage: PWideChar); inline;
+{$if defined(MSWINDOWS)}
 begin
-{$IFDEF MSWINDOWS}
   Winapi.Windows.OutputDebugString(APDebugMessage);
-{$ELSE}
+{$elseif defined(POSIX)}
+var
+  Utf8DebugMsg: PAnsiChar;
+  size: Integer;
+begin
   {On POSIX systems, write to stderr instead}
-  var msg := PAnsiChar(AnsiString(APDebugMessage));
-  __write(STDERR_FILENO, msg, StrLen(msg));
-{$ENDIF}
+  size := 1 + LocaleCharsFromUnicode(CP_UTF8, 0, APDebugMessage, Length(APDebugMessage), nil, 0, nil, nil);
+  Utf8DebugMsg := malloc(size+1);
+  try
+   size := LocaleCharsFromUnicode(CP_UTF8, 0, APDebugMessage, Length(APDebugMessage), Utf8DebugMsg, size, nil, nil);
+   Utf8DebugMsg[size] := #0;
+  __write(STDERR_FILENO, Utf8DebugMsg, strlen(Utf8DebugMsg));
+  finally
+    free(Utf8DebugMsg);
+  end;
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 procedure OS_DebugBreak; inline;
 begin
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
   Winapi.Windows.DebugBreak;
-{$ELSE}
+{$elseif defined(POSIX)}
   {On POSIX systems, raise a signal that can be caught by debuggers}
-  raise_(SIGTRAP);
-{$ENDIF}
+  __raise(SIGTRAP);
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 {Shows a message box if the program is not showing one already.}
 procedure OS_ShowMessageBox(APText, APCaption: PWideChar);
 begin
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
   Winapi.Windows.MessageBoxW(0, APText, APCaption, MB_OK or MB_ICONERROR or MB_TASKMODAL or MB_DEFAULT_DESKTOP_ONLY);
-{$ELSE}
+{$elseif defined(POSIX)}
   {On POSIX systems, write to stderr instead}
   var AAPCaption := PAnsiChar(AnsiString(APCaption)) ;
   var LColon := PAnsiChar(': ');
   var AAPText :=  PAnsiChar(AnsiString(APText));
-  __write(STDERR_FILENO, AAPCaption, StrLen(AAPCaption));
-  __write(STDERR_FILENO, LColon, StrLen(LColon));
-  __write(STDERR_FILENO, AAPText, StrLen(AAPText));
-{$ENDIF}
+//  __write(STDERR_FILENO, AAPCaption, StrLen(AAPCaption));
+//  __write(STDERR_FILENO, LColon, StrLen(LColon));
+//  __write(STDERR_FILENO, AAPText, StrLen(AAPText));
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 end;
 
 
@@ -9781,7 +9747,7 @@ end;
 
 {Generates a string identifying the process}
 procedure FastMM_BuildFileMappingObjectName;
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
 var
   i, LProcessID: Cardinal;
 begin
@@ -9792,15 +9758,17 @@ begin
       AnsiChar(CHexDigits[((LProcessID shr (i * 4)) and $F)]);
   end;
 end;
-{$ELSE}
+{$elseif defined(POSIX)}
 begin
   {Memory manager sharing not supported on POSIX systems}
 end;
-{$ENDIF}
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
+{$endif}
 
 {Searches the current process for a shared memory manager}
 function FastMM_FindSharedMemoryManager: PMemoryManagerEx;
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
 var
   LPMapAddress: Pointer;
   LLocalMappingObjectHandle: NativeUInt;
@@ -9822,18 +9790,20 @@ begin
     CloseHandle(LLocalMappingObjectHandle);
   end;
 end;
-{$ELSE}
+{$elseif defined(POSIX)}
 begin
   {Memory manager sharing not supported on POSIX systems}
   Result := nil;
 end;
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
 {$ENDIF}
 
 {Searches the current process for a shared memory manager.  If no memory has been allocated using this memory manager
 it will switch to using the shared memory manager instead.  Returns True if another memory manager was found and it
 could be shared.  If this memory manager instance *is* the shared memory manager, it will do nothing and return True.}
 function FastMM_AttemptToUseSharedMemoryManager: Boolean;
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
 var
   LTokenValues: TEventLogTokenValues;
   LTokenValueBuffer: array[0..CTokenBufferMaxWideChars - 1] of WideChar;
@@ -9889,17 +9859,19 @@ begin
     Result := False;
   end;
 end;
-{$ELSE}
+{$elseif defined(POSIX)}
 begin
   {Memory manager sharing not supported on POSIX systems}
   Result := False;
 end;
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
 {$ENDIF}
 
 {Starts sharing this memory manager with other modules in the current process.  Only one memory manager may be shared
 per process, so this function may fail.}
 function FastMM_ShareMemoryManager: Boolean;
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
 var
   LPMapAddress: Pointer;
 begin
@@ -9934,11 +9906,13 @@ begin
     Result := False;
   end;
 end;
-{$ELSE}
+{$elseif defined(POSIX)}
 begin
   {Memory manager sharing not supported on POSIX systems}
   Result := False;
 end;
+{$else}
+  {$message error 'PLATFORM NOT SUPPORTED!!!!'}
 {$ENDIF}
 
 
@@ -10874,13 +10848,13 @@ begin
 
   FastMM_FreeDebugSupportLibrary;
 
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
   if SharingFileMappingObjectHandle <> 0 then
   begin
     CloseHandle(SharingFileMappingObjectHandle);
     SharingFileMappingObjectHandle := 0;
   end;
-{$ENDIF}
+{$endif}
 
 end;
 
@@ -10955,7 +10929,7 @@ begin
     Exit;
   end;
 
-{$IFDEF MSWINDOWS}
+{$if defined(MSWINDOWS)}
   if System.GetHeapStatus.TotalAllocated <> 0 then
   begin
     LTokenValues := Default(TEventLogTokenValues);
@@ -10964,7 +10938,7 @@ begin
 
     Exit;
   end;
-{$ENDIF}
+{$endif}
 
   if FastMM_SetNormalOrDebugMemoryManager then
   begin
@@ -10991,6 +10965,7 @@ end;
 function FastMM_LoadDebugSupportLibrary: Boolean;
 begin
 {$ifndef FastMM_DebugLibraryStaticDependency}
+{$if defined(MSWINDOWS)}
   {Already loaded?  If so, return success.}
   if DebugSupportLibraryHandle <> 0 then
     Exit(True);
@@ -11019,6 +10994,10 @@ begin
   end
   else
     Result := False;
+  {.$elseif defined(POSIX)}
+  {$else}
+    {$message warn 'FastMM_FreeDebugSupportLibrary not implemented'}
+  {$endif}
 {$else}
   {Use the stack trace routines from the debug support library.}
   if (@FastMM_GetStackTrace = @FastMM_NoOpGetStackTrace) then
@@ -11050,8 +11029,13 @@ begin
   end;
 
 {$ifndef FastMM_DebugLibraryStaticDependency}
+  {$if defined(MSWINDOWS)}
   FreeLibrary(DebugSupportLibraryHandle);
   DebugSupportLibraryHandle := 0;
+  {.$elseif defined(POSIX)}
+  {$else}
+    {$message warn 'FastMM_FreeDebugSupportLibrary not implemented'}
+  {$endif}
 
   DebugLibrary_GetRawStackTrace := nil;
   DebugLibrary_GetFrameBasedStackTrace := nil;

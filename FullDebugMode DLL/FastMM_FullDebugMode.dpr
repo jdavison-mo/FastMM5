@@ -73,11 +73,13 @@ time.}
 library FastMM_FullDebugMode;
 
 uses
+  {$if defined(POSIX)} Posix.Base,
+  {$elseif defined(MSWINDOWS)} Winapi.Windows, {$endif}
   {$ifdef JCLDebug}JCLDebug,{$endif}
   {$ifdef madExcept}madStackTrace,{$endif}
   {$ifdef EurekaLog_Legacy}ExceptionLog,{$endif}
   {$ifdef EurekaLog_V7}EFastMM4Support,{$endif}
-  System.SysUtils, {$IFDEF MACOS}Posix.Base, SBMapFiles {$ELSE} Winapi.Windows {$ENDIF};
+  System.SysUtils;
 
 {$R *.res}
 
